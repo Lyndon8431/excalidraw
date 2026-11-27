@@ -71,11 +71,6 @@ const generateRoomId = async () => {
   return bytesToHexString(buffer);
 };
 
-export type EncryptedData = {
-  data: ArrayBuffer;
-  iv: Uint8Array;
-};
-
 export type SocketUpdateDataSource = {
   INVALID_RESPONSE: {
     type: WS_SUBTYPES.INVALID_RESPONSE;
@@ -119,9 +114,6 @@ export type SocketUpdateDataSource = {
     };
   };
 };
-
-export type SocketUpdateDataIncoming =
-  SocketUpdateDataSource[keyof SocketUpdateDataSource];
 
 export type SocketUpdateData =
   SocketUpdateDataSource[keyof SocketUpdateDataSource] & {
