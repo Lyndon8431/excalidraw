@@ -136,6 +136,60 @@ const AlignFieldset = ({
  * Full styles panel: the wide, always-expanded layout used on desktop when the
  * UI is in "full" mode.
  */
+function PencilEraserModes({ app }: { app: AppClassProperties }) {
+  return (
+    <fieldset className="pencil-eraser-modes">
+      <legend>{t("toolBar.eraser")}</legend>
+      <div className="buttonList">
+        {[false, true].map((partial) => {
+          const label = t(
+            partial ? "labels.partialEraser" : "labels.wholeEraser",
+          );
+          return (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              title={label}
+              className={
+                app.state.pencilPartialEraser === partial ? "active" : undefined
+              }
+              aria-pressed={app.state.pencilPartialEraser === partial}
+              onClick={() => app.setAppState({ pencilPartialEraser: partial })}
+            >
+              <svg
+                viewBox="0 0 36 36"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="15"
+                  cy="19"
+                  r="11"
+                  strokeDasharray={partial ? "48 2 2 2 2 2 2 2" : "2 3"}
+                />
+                <g transform="translate(25 9) rotate(40)">
+                  <rect
+                    x="-4"
+                    y="-6"
+                    width="8"
+                    height="13"
+                    rx="2"
+                    fill="var(--button-bg)"
+                  />
+                  <path d="M-4 2h8" />
+                </g>
+              </svg>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 export const SelectedShapeActions = ({
   appState,
   elementsMap,
@@ -167,6 +221,8 @@ export const SelectedShapeActions = ({
     );
   }
 
+  if (appState.pencilSession && appState.activeTool.type === "eraser")
+    return <PencilEraserModes app={app} />;
   return (
     <div className="selected-shape-actions">
       <div>{predicates.strokeColor && renderAction("changeStrokeColor")}</div>
@@ -634,6 +690,8 @@ export const CompactShapeActions = ({
   );
   const { container } = useExcalidrawContainer();
 
+  if (appState.pencilSession && appState.activeTool.type === "eraser")
+    return <PencilEraserModes app={app} />;
   return (
     <div className="compact-shape-actions">
       {/* Stroke Color */}
@@ -796,6 +854,9 @@ export const MobileShapeActions = ({
           flex: 1,
         }}
       >
+        {appState.pencilSession && appState.activeTool.type === "eraser" && (
+          <PencilEraserModes app={app} />
+        )}
         {predicates.strokeColor && (
           <div className={clsx("compact-action-item")}>
             {renderAction("changeStrokeColor")}

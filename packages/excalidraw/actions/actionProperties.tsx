@@ -737,6 +737,24 @@ export const actionChangeStrokeWidth = register<StrokeWidthKey>({
         <RadioSelection<StrokeWidthKey>
           group="stroke-width"
           options={[
+            ...(appState.pencilSession
+              ? [
+                  {
+                    value: "hairline" as const,
+                    text: t("labels.hairline"),
+                    icon: (
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M3 12h18"
+                          stroke="currentColor"
+                          strokeWidth={0.6}
+                        />
+                      </svg>
+                    ),
+                    testId: "strokeWidth-hairline",
+                  },
+                ]
+              : []),
             {
               value: "thin",
               text: t("labels.thin"),

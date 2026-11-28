@@ -38,6 +38,7 @@ import {
 } from "../App";
 import { openConfirmModal } from "../OverwriteConfirm/OverwriteConfirmState";
 import Trans from "../Trans";
+import DropdownMenuItemCustom from "../dropdownMenu/DropdownMenuItemCustom";
 import DropdownMenuItem from "../dropdownMenu/DropdownMenuItem";
 import DropdownMenuItemCheckbox from "../dropdownMenu/DropdownMenuItemCheckbox";
 import DropdownMenuItemContentRadio from "../dropdownMenu/DropdownMenuItemContentRadio";
@@ -479,6 +480,43 @@ const PreferencesBoxSelectionModeItem = () => {
   );
 };
 
+const PencilPalmPreferences = () => {
+  const state = useUIAppState();
+  const set = useExcalidrawSetAppState();
+  const { t } = useI18n();
+  if (!state.pencilSession) return null;
+  return (
+    <DropdownMenuItemCustom>
+      <label>
+        {t("labels.palmPosition")}{" "}
+        <select
+          value={state.pencilPalmDirection}
+          onChange={(e) => set({ pencilPalmDirection: Number(e.target.value) })}
+        >
+          <option value="-1">{t("labels.palmOff")}</option>
+          {["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"].map((direction, i) => (
+            <option key={direction} value={i}>
+              {direction}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        {t("labels.palmSize")}{" "}
+        <select
+          value={state.pencilPalmSize}
+          onChange={(e) => set({ pencilPalmSize: Number(e.target.value) })}
+        >
+          {(["small", "medium", "large"] as const).map((size, i) => (
+            <option key={size} value={i}>
+              {t(`labels.${size}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+    </DropdownMenuItemCustom>
+  );
+};
 const PreferencesInputDeviceItem = () => {
   const { t } = useI18n();
   const appState = useUIAppState();
@@ -696,6 +734,7 @@ export const Preferences = ({
           <>
             <PreferencesBoxSelectionModeItem />
             <PreferencesInputDeviceItem />
+            <PencilPalmPreferences />
             <PreferencesToggleToolLockItem />
             <PreferencesToggleSnapModeItem />
             <PreferencesToggleGridModeItem />

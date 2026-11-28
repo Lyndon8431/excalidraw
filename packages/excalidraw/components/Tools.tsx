@@ -311,7 +311,10 @@ const createToolButton = (
             return;
           }
 
-          if (app.state.activeTool.type !== type) {
+          if (
+            app.state.activeTool.type !== type ||
+            (type === "image" && app.state.pencilSession)
+          ) {
             trackEvent("toolbar", type, "ui");
             app.setActiveTool({ type });
           }
