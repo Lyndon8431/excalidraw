@@ -1342,6 +1342,7 @@ export const restoreAppState = (
     ...nextAppState,
     cursorButton: localAppState?.cursorButton || "up",
     // reset on fresh restore so as to hide the UI button if penMode not active
+    pencilSession: false,
     penDetected:
       localAppState?.penDetected ??
       (appState.penMode ? appState.penDetected ?? false : false),

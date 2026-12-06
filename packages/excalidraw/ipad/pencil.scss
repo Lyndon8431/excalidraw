@@ -1,0 +1,90 @@
+.excalidraw[data-ipad-pencil] textarea.excalidraw-wysiwyg {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  transform: none !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  box-shadow: none;
+  touch-action: none;
+}
+.excalidraw[data-ipad-pencil] textarea.excalidraw-wysiwyg::placeholder {
+  opacity: 0;
+}
+.excalidraw[data-ipad-pencil] .scribble-preview {
+  pointer-events: none;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1.5px var(--color-primary);
+}
+.excalidraw[data-ipad-pencil] .scribble-preview[data-empty] {
+  color: var(--text-primary-color) !important;
+  font: 14px/1.5 "PingFang SC", system-ui, sans-serif !important;
+  min-width: min(188px, 58vw);
+  min-height: 52px;
+}
+
+.excalidraw[data-ipad-pencil] .palm-shield {
+  position: absolute;
+  z-index: var(--zIndex-wysiwyg);
+  pointer-events: auto;
+  touch-action: none;
+  clip-path: ellipse(50% 50%);
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.excalidraw[data-ipad-pencil][data-navigating]
+  button[data-testid^="toolbar-"][aria-pressed="true"]
+  .ToolIcon__icon {
+  background: transparent !important;
+}
+.excalidraw[data-ipad-pencil][data-navigating]
+  button[data-testid="toolbar-hand"]
+  .ToolIcon__icon {
+  background: var(--color-surface-primary-container) !important;
+  color: var(--color-on-surface) !important;
+}
+.excalidraw[data-ipad-pencil] .erase-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+.excalidraw[data-ipad-pencil] canvas.interactive {
+  -webkit-touch-callout: none;
+}
+
+.excalidraw .pencil-eraser-modes {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  pointer-events: auto;
+}
+.excalidraw .pencil-eraser-modes svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+@each $tool in rectangle, diamond, ellipse, arrow, line, freedraw, text, image {
+  .excalidraw[data-pencil-selection="#{$tool}"]:not([data-navigating]) {
+    &:has(button[data-testid="toolbar-#{$tool}"])
+      button[data-testid="toolbar-selection"]
+      .ToolIcon__icon {
+      background: transparent;
+    }
+    button[data-testid="toolbar-#{$tool}"] .ToolIcon__icon {
+      background: var(--color-surface-primary-container);
+    }
+  }
+}
+
+.excalidraw .pencil-image-picker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

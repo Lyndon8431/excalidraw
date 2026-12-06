@@ -526,9 +526,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.setIsCollaborating(true);
     LocalData.pauseSave("collaboration");
 
-    const { default: socketIOClient } = await import(
-      /* webpackChunkName: "socketIoClient" */ "socket.io-client"
-    );
+    const { default: socketIOClient } = await import("socket.io-client");
 
     const fallbackInitializationHandler = () => {
       this.initializeRoom({

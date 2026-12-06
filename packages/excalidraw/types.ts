@@ -442,6 +442,10 @@ export interface AppState {
 
   // Pen handling
   penMode: boolean;
+  pencilSession: boolean;
+  pencilPartialEraser: boolean;
+  pencilPalmDirection: number;
+  pencilPalmSize: number;
   penDetected: boolean;
 
   exportBackground: boolean;

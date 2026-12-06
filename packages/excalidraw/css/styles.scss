@@ -952,19 +952,6 @@ body.excalidraw-cursor-resize * {
     }
   }
 
-  .excalidraw__paragraph {
-    margin: 1rem 0;
-  }
-
-  .Modal__content {
-    .excalidraw__paragraph:first-child {
-      margin-top: 0;
-    }
-    .excalidraw__paragraph + .excalidraw__paragraph {
-      margin-top: 0rem;
-    }
-  }
-
   .link-button {
     display: flex;
     text-decoration: none !important;

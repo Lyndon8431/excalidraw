@@ -314,6 +314,8 @@ import {
   getElementRenderOffsets,
 } from "../renderOverrides";
 import { History } from "../history";
+import { attachPencilInput } from "../ipad/pencilInput";
+import "../ipad/pencil.scss";
 import { defaultLang, getLanguage, languages, setLanguage, t } from "../i18n";
 
 import {
@@ -2340,8 +2342,77 @@ class App extends React.Component<AppProps, AppState> {
       event.type === "pointerenter" ? "none" : "auto";
   };
 
+  private pencilImagePicker = React.createRef<HTMLInputElement>();
+  private detachPencilInput?: () => void;
+  private detectedIPadPen = false;
+
+  private detectIPadPen = (event: React.PointerEvent) => {
+    if (
+      this.detectedIPadPen ||
+      event.pointerType !== "pen" ||
+      !this.isInteractionEnabled() ||
+      this.state.viewModeEnabled ||
+      this.props.activeTool
+    )
+      return;
+    const { navigator } = this.ownerWindow;
+    if (
+      !/iPad/i.test(navigator.userAgent) &&
+      !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    )
+      return;
+    this.detectedIPadPen = true;
+    if (!this.state.penDetected)
+      this.setState({
+        penMode: true,
+        penDetected: true,
+        currentItemStrokeVariability: "variable",
+      });
+    this.syncPencilInput();
+  };
+
+  private syncPencilInput() {
+    const host = this.excalidrawContainerRef.current;
+    const enabled =
+      !!host &&
+      this.detectedIPadPen &&
+      (this.state.penMode || !this.state.penDetected) &&
+      this.isInteractionEnabled() &&
+      !this.state.viewModeEnabled &&
+      !this.props.activeTool;
+    if (enabled && !this.detachPencilInput) {
+      this.detachPencilInput = attachPencilInput(host, this);
+    } else if (!enabled && this.detachPencilInput) {
+      this.detachPencilInput();
+      this.detachPencilInput = undefined;
+    }
+    if (enabled !== this.state.pencilSession)
+      this.setState({ pencilSession: enabled });
+  }
+
   public render() {
     const selectedElements = this.scene.getSelectedElements(this.state);
+    let pencilSelectionTool: string | undefined;
+    if (
+      this.state.pencilSession &&
+      this.state.activeTool.type === "selection"
+    ) {
+      const selectedTypes = new Set(
+        selectedElements
+          .filter(
+            (element) =>
+              !(
+                element.type === "text" &&
+                element.containerId &&
+                this.state.selectedElementIds[element.containerId]
+              ),
+          )
+          .map((element) => element.type),
+      );
+      if (selectedTypes.size === 1) pencilSelectionTool = [...selectedTypes][0];
+      if (this.state.editingTextElement) pencilSelectionTool = "text";
+    }
+
     const { renderTopRightUI, renderTopLeftUI, renderCustomStats } = this.props;
 
     const {
@@ -2436,6 +2507,16 @@ class App extends React.Component<AppProps, AppState> {
           ["--zen-mode-transition-duration" as any]: `${ZEN_MODE_TRANSITION_DURATION}ms`,
         }}
         ref={this.excalidrawContainerRef}
+        data-pencil-selection={pencilSelectionTool}
+        data-ipad-pencil={this.state.pencilSession || undefined}
+        data-palm-direction={
+          this.state.pencilSession ? this.state.pencilPalmDirection : undefined
+        }
+        data-palm-size={
+          this.state.pencilSession ? this.state.pencilPalmSize : undefined
+        }
+        onPointerOverCapture={this.detectIPadPen}
+        onPointerDownCapture={this.detectIPadPen}
         onDrop={this.isFileDropEnabled() ? this.handleAppOnDrop : undefined}
         tabIndex={0}
         onKeyDown={
@@ -2454,6 +2535,35 @@ class App extends React.Component<AppProps, AppState> {
             : undefined
         }
       >
+        {this.state.pencilSession && (
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            tabIndex={-1}
+            aria-hidden="true"
+            ref={this.pencilImagePicker}
+            className="pencil-image-picker"
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? []);
+              event.currentTarget.value = "";
+              if (
+                !files.length ||
+                !this.isToolSupported("image") ||
+                this.state.viewModeEnabled
+              )
+                return;
+              const { x, y } = viewportCoordsToSceneCoords(
+                {
+                  clientX: this.state.offsetLeft + this.state.width / 2,
+                  clientY: this.state.offsetTop + this.state.height / 2,
+                },
+                this.state,
+              );
+              void this.insertImages(files, x, y);
+            }}
+          />
+        )}
         <ExcalidrawAPIContext.Provider value={this.api}>
           <AppContext.Provider value={this}>
             <AppPropsContext.Provider value={this.props}>
@@ -3911,6 +4021,7 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   public componentWillUnmount() {
+    this.detachPencilInput?.();
     // we're recreating the api object reference so that the
     // <ExcalidrawAPIContext.Provider/> picks up on it
     this.api = { ...this.api, isDestroyed: true };
@@ -4301,6 +4412,7 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   componentDidUpdate(prevProps: AppProps, prevState: AppState) {
+    if (this.detectedIPadPen) this.syncPencilInput();
     const renderOverridesUpdatePending = this.renderOverridesUpdatePending;
     this.renderOverridesUpdatePending = false;
     // Only a requested visual update can skip the document pipeline. Real
@@ -10538,6 +10650,20 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   private onImageToolbarButtonClick = async () => {
+    const picker = this.pencilImagePicker.current;
+    if (picker) {
+      const host = this.excalidrawContainerRef.current!;
+      const anchor = host
+        .querySelector('[data-testid="toolbar-image"]')
+        ?.getBoundingClientRect();
+      if (anchor) {
+        const rect = host.getBoundingClientRect();
+        picker.style.left = `${anchor.left + anchor.width / 2 - rect.left}px`;
+        picker.style.top = `${anchor.bottom + 6 - rect.top}px`;
+      }
+      picker.click();
+      return;
+    }
     try {
       const clientX = this.state.width / 2 + this.state.offsetLeft;
       const clientY = this.state.height / 2 + this.state.offsetTop;
@@ -10557,6 +10683,7 @@ class App extends React.Component<AppProps, AppState> {
 
       this.insertImages(imageFiles, x, y);
     } catch (error: any) {
+      if (this.state.pencilSession && error.name === "AbortError") return;
       if (error.name !== "AbortError") {
         console.error(error);
       } else {

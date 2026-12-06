@@ -475,9 +475,10 @@ export const ROUGHNESS = {
   cartoonist: 2,
 } as const;
 
-export type StrokeWidthKey = "thin" | "medium" | "bold";
+export type StrokeWidthKey = "hairline" | "thin" | "medium" | "bold";
 
 export const STROKE_WIDTH_KEYS: readonly StrokeWidthKey[] = [
+  "hairline",
   "thin",
   "medium",
   "bold",
@@ -486,6 +487,7 @@ export const STROKE_WIDTH_KEYS: readonly StrokeWidthKey[] = [
 export const STROKE_WIDTH: Readonly<
   Record<StrokeWidthKey | "extraBold", ExcalidrawElement["strokeWidth"]>
 > = {
+  hairline: 0.5,
   thin: 1,
   medium: 2,
   bold: 4,
@@ -500,6 +502,7 @@ export const STROKE_WIDTH: Readonly<
 export const FREEDRAW_STROKE_WIDTH: Readonly<
   Record<StrokeWidthKey | "extraBold", ExcalidrawElement["strokeWidth"]>
 > = {
+  hairline: 0.25,
   thin: 0.5,
   medium: 1,
   bold: 2,
