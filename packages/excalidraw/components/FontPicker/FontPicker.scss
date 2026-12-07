@@ -1,6 +1,14 @@
 @use "../../css/variables.module" as *;
 
 .excalidraw {
+  .FontPicker__language {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-block: 0.5rem;
+  }
+
   .FontPicker__container {
     display: grid;
     grid-template-columns: calc(1rem + 3 * var(--default-button-size)) 1rem 1fr; // calc ~ 2 gaps + 4 buttons

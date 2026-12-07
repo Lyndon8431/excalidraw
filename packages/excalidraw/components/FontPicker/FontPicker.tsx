@@ -4,6 +4,8 @@ import React, { useCallback } from "react";
 
 import {
   FONT_FAMILY,
+  getFontPair,
+  pairFontFamilies,
   FONT_TOP_PICKS_SLOTS,
   getFontFamilyString,
 } from "@excalidraw/common";
@@ -120,7 +122,10 @@ const FontTopPicks = ({
 }: {
   picks: readonly FontFamilyValues[];
   selectedFontFamily: FontFamilyValues | null;
-  onSelect: (fontFamily: FontFamilyValues) => void;
+  onSelect: (
+    fontFamily: FontFamilyValues,
+    script?: "chinese" | "latin",
+  ) => void;
   /** present when the strip is user-customizable */
   onReset?: () => void;
   isCustomized: boolean;
@@ -201,7 +206,10 @@ interface FontPickerProps {
   hoveredFontFamily: FontFamilyValues | null;
   /** user-customized top picks (`appState.fontTopPicks`) */
   topPicks: readonly FontFamilyValues[] | null;
-  onSelect: (fontFamily: FontFamilyValues) => void;
+  onSelect: (
+    fontFamily: FontFamilyValues,
+    script?: "chinese" | "latin",
+  ) => void;
   onTopPicksChange: (fontTopPicks: FontFamilyValues[] | null) => void;
   onHover: (fontFamily: FontFamilyValues) => void;
   onLeave: () => void;
@@ -222,13 +230,14 @@ export const FontPicker = React.memo(
     onPopupChange,
     compactMode = false,
   }: FontPickerProps) => {
+    const pair = getFontPair(selectedFontFamily ?? FONT_FAMILY.Excalifont);
     const onSelectCallback = useCallback(
       (value: number | false) => {
         if (value) {
-          onSelect(value);
+          onSelect(pairFontFamilies(value, pair.chinese), "latin");
         }
       },
-      [onSelect],
+      [onSelect, pair.chinese],
     );
 
     // the strip (and thus its customization) is hidden in compact mode
@@ -260,7 +269,7 @@ export const FontPicker = React.memo(
           {!compactMode && (
             <FontTopPicks
               picks={picks}
-              selectedFontFamily={selectedFontFamily}
+              selectedFontFamily={selectedFontFamily && pair.latin}
               onSelect={onSelectCallback}
               isCustomized={isCustomized}
               onReset={isTopPicksCustomizable ? resetTopPicks : undefined}
@@ -269,16 +278,22 @@ export const FontPicker = React.memo(
           {!compactMode && <ButtonSeparator />}
           <Popover.Root open={isOpened} onOpenChange={onPopupChange}>
             <FontPickerTrigger
-              selectedFontFamily={selectedFontFamily}
+              selectedFontFamily={selectedFontFamily && pair.latin}
               isOpened={isOpened}
               compactMode={compactMode}
             />
             {isOpened && (
               <FontPickerList
-                selectedFontFamily={selectedFontFamily}
-                hoveredFontFamily={hoveredFontFamily}
+                selectedFontFamily={selectedFontFamily && pair.latin}
+                chineseFamily={pair.chinese}
+                onChineseSelect={(id) =>
+                  onSelect(pairFontFamilies(pair.latin, id), "chinese")
+                }
+                hoveredFontFamily={
+                  hoveredFontFamily && getFontPair(hoveredFontFamily).latin
+                }
                 onSelect={onSelectCallback}
-                onHover={onHover}
+                onHover={(id) => onHover(pairFontFamilies(id, pair.chinese))}
                 onLeave={onLeave}
                 onOpen={() => onPopupChange(true)}
                 onClose={() => onPopupChange(false)}

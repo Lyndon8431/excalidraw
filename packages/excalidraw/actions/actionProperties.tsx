@@ -17,6 +17,8 @@ import {
   randomInteger,
   arrayToMap,
   getFontFamilyString,
+  getFontPair,
+  pairFontFamilies,
   getLineHeight,
   isTransparent,
   getStrokeWidthByKey,
@@ -1175,6 +1177,7 @@ type ChangeFontFamilyData = Partial<
     | "fontTopPicks"
   >
 > & {
+  fontScript?: "chinese" | "latin";
   /** cache of selected & editing elements populated on opened popup */
   cachedElements?: ElementsMap;
   /** flag to reset all elements to their cached versions  */
@@ -1191,8 +1194,13 @@ export const actionChangeFontFamily = register<{
   label: "labels.fontFamily",
   trackEvent: false,
   perform: (elements, appState, value, app) => {
-    const { cachedElements, resetAll, resetContainers, ...nextAppState } =
-      value as ChangeFontFamilyData;
+    const {
+      fontScript,
+      cachedElements,
+      resetAll,
+      resetContainers,
+      ...nextAppState
+    } = value as ChangeFontFamilyData;
 
     if (resetAll) {
       const nextElements = changeProperty(
@@ -1278,7 +1286,7 @@ export const actionChangeFontFamily = register<{
         ExcalidrawTextElement,
         ExcalidrawElement | null
       >();
-      let uniqueChars = new Set<string>();
+      const charsByFamily = new Map<number, Set<string>>();
       let skipFontFaceCheck = false;
 
       const fontsCache = Array.from(Fonts.loadedFontsCache.values());
@@ -1307,11 +1315,22 @@ export const actionChangeFontFamily = register<{
               (oldElement.fontFamily !== nextFontFamily ||
                 currentItemFontFamily) // force update on selection
             ) {
+              const original = cachedElements?.get(oldElement.id) ?? oldElement;
+              const previous = getFontPair(
+                isTextElement(original)
+                  ? original.fontFamily
+                  : oldElement.fontFamily,
+              );
+              const next = getFontPair(nextFontFamily!);
+              const family = pairFontFamilies(
+                fontScript === "chinese" ? previous.latin : next.latin,
+                fontScript === "latin" ? previous.chinese : next.chinese,
+              );
               const newElement: ExcalidrawTextElement = newElementWith(
                 oldElement,
                 {
-                  fontFamily: nextFontFamily,
-                  lineHeight: getLineHeight(nextFontFamily!),
+                  fontFamily: family,
+                  lineHeight: getLineHeight(family),
                 },
               );
 
@@ -1326,10 +1345,11 @@ export const actionChangeFontFamily = register<{
               }
 
               if (!skipFontFaceCheck) {
-                uniqueChars = new Set([
-                  ...uniqueChars,
-                  ...Array.from(newElement.originalText),
-                ]);
+                const chars = charsByFamily.get(family) ?? new Set<string>();
+                for (const char of newElement.originalText) {
+                  chars.add(char);
+                }
+                charsByFamily.set(family, chars);
               }
 
               elementContainerMapping.set(newElement, container);
@@ -1343,14 +1363,13 @@ export const actionChangeFontFamily = register<{
         ),
       });
 
-      // size is irrelevant, but necessary
-      const fontString = `10px ${getFontFamilyString({
-        fontFamily: nextFontFamily,
-      })}`;
-      const chars = Array.from(uniqueChars.values()).join();
-      const ownerDocument = app.props.ownerDocument ?? document;
+      const ownerDocument = app.ownerDocument;
+      const missing = Array.from(charsByFamily, ([fontFamily, chars]) => ({
+        font: `10px ${getFontFamilyString({ fontFamily })}`,
+        text: Array.from(chars).join(""),
+      })).filter(({ font, text }) => !ownerDocument.fonts.check(font, text));
 
-      if (skipFontFaceCheck || ownerDocument.fonts.check(fontString, chars)) {
+      if (!missing.length) {
         // we either skip the check (have at least one font face loaded) or do the check and find out all the font faces have loaded
         for (const [element, container] of elementContainerMapping) {
           // trigger synchronous redraw
@@ -1363,7 +1382,9 @@ export const actionChangeFontFamily = register<{
         }
       } else {
         // otherwise try to load all font faces for the given chars and redraw elements once our font faces loaded
-        ownerDocument.fonts.load(fontString, chars).then((fontFaces) => {
+        Promise.all(
+          missing.map(({ font, text }) => ownerDocument.fonts.load(font, text)),
+        ).then((fontFaces) => {
           for (const [element, container] of elementContainerMapping) {
             // use latest element state to ensure we don't have closure over an old instance in order to avoid possible race conditions (i.e. font faces load out-of-order while rapidly switching fonts)
             const latestElement = app.scene.getElement(element.id);
@@ -1383,7 +1404,7 @@ export const actionChangeFontFamily = register<{
           }
 
           // trigger update once we've mutated all the elements, which also updates our cache
-          app.fonts.onLoaded(fontFaces);
+          app.fonts.onLoaded(fontFaces.flat());
         });
       }
     }
@@ -1479,13 +1500,15 @@ export const actionChangeFontFamily = register<{
           topPicks={appState.fontTopPicks}
           compactMode={stylesPanelMode !== "full"}
           onTopPicksChange={(fontTopPicks) => updateData({ fontTopPicks })}
-          onSelect={(fontFamily) => {
+          onSelect={(fontFamily, fontScript) => {
             withCaretPositionPreservation(
               () => {
                 setBatchedData({
                   openPopup: null,
                   currentHoveredFontFamily: null,
                   currentItemFontFamily: fontFamily,
+                  fontScript,
+                  cachedElements: new Map(cachedElementsRef.current),
                 });
                 // defensive clear so immediate close won't abuse the cached elements
                 cachedElementsRef.current.clear();
@@ -1497,6 +1520,7 @@ export const actionChangeFontFamily = register<{
           onHover={(fontFamily) => {
             setBatchedData({
               currentHoveredFontFamily: fontFamily,
+              fontScript: "latin",
               cachedElements: new Map(cachedElementsRef.current),
               resetContainers: true,
             });

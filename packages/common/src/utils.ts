@@ -13,6 +13,8 @@ import type {
 } from "@excalidraw/excalidraw/types";
 
 import {
+  CHINESE_FONT_NAMES,
+  getFontPair,
   DEFAULT_VERSION,
   ENV,
   FONT_FAMILY,
@@ -139,9 +141,11 @@ export const getFontFamilyString = ({
 }: {
   fontFamily: FontFamilyValues;
 }) => {
+  const { chinese, latin } = getFontPair(fontFamily);
   for (const [fontFamilyString, id] of Object.entries(FONT_FAMILY)) {
-    if (id === fontFamily) {
-      return `${fontFamilyString}${getFontFamilyFallbacks(id)
+    if (id === latin) {
+      const prefix = chinese ? `"${CHINESE_FONT_NAMES[chinese]}", ` : "";
+      return `${prefix}${fontFamilyString}${getFontFamilyFallbacks(id)
         .map((x) => `, ${x}`)
         .join("")}`;
     }

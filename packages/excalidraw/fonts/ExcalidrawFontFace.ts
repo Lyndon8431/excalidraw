@@ -34,7 +34,10 @@ export class ExcalidrawFontFace {
    *
    * Retrieves `undefined` otherwise.
    */
-  public toCSS(characters: string): Promise<string> | undefined {
+  public toCSS(
+    characters: string,
+    preserveUnicodeRange = false,
+  ): Promise<string> | undefined {
     // quick exit in case the characters are not within this font face's unicode range
     if (!this.getUnicodeRangeRegex().test(characters)) {
       return;
@@ -46,7 +49,13 @@ export class ExcalidrawFontFace {
 
     return this.getContent(codepoints).then(
       (content) =>
-        `@font-face { font-family: ${this.fontFace.family}; src: url(${content}); }`,
+        `@font-face { font-family: ${
+          this.fontFace.family
+        }; src: url(${content});${
+          preserveUnicodeRange
+            ? ` unicode-range: ${this.fontFace.unicodeRange};`
+            : ""
+        } }`,
     );
   }
 
