@@ -1496,7 +1496,6 @@ export const actionChangeFontFamily = register<{
         <FontPicker
           isOpened={appState.openPopup === "fontFamily"}
           selectedFontFamily={selectedFontFamily}
-          hoveredFontFamily={appState.currentHoveredFontFamily}
           topPicks={appState.fontTopPicks}
           compactMode={stylesPanelMode !== "full"}
           onTopPicksChange={(fontTopPicks) => updateData({ fontTopPicks })}
@@ -1517,10 +1516,10 @@ export const actionChangeFontFamily = register<{
               !!appState.editingTextElement,
             );
           }}
-          onHover={(fontFamily) => {
+          onHover={(fontFamily, fontScript) => {
             setBatchedData({
               currentHoveredFontFamily: fontFamily,
-              fontScript: "latin",
+              fontScript,
               cachedElements: new Map(cachedElementsRef.current),
               resetContainers: true,
             });

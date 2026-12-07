@@ -39,7 +39,7 @@ export const fontPickerKeyHandler = ({
   }
 
   if (event.key === KEYS.ENTER) {
-    if (hoveredFont?.value) {
+    if (hoveredFont) {
       onSelect(hoveredFont.value);
     }
 
@@ -49,7 +49,7 @@ export const fontPickerKeyHandler = ({
   if (event.key === KEYS.ARROW_DOWN) {
     if (hoveredFont?.next) {
       onHover(hoveredFont.next.value);
-    } else if (filteredFonts[0]?.value) {
+    } else if (filteredFonts.length) {
       onHover(filteredFonts[0].value);
     }
 
@@ -59,7 +59,7 @@ export const fontPickerKeyHandler = ({
   if (event.key === KEYS.ARROW_UP) {
     if (hoveredFont?.prev) {
       onHover(hoveredFont.prev.value);
-    } else if (filteredFonts[filteredFonts.length - 1]?.value) {
+    } else if (filteredFonts.length) {
       onHover(filteredFonts[filteredFonts.length - 1].value);
     }
 

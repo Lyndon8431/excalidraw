@@ -11,16 +11,16 @@ import { type FontFamilyValues } from "@excalidraw/element/types";
 
 import {
   arrayToList,
-  debounce,
   FONT_FAMILY,
   CHINESE_FONT_NAMES,
   getFontFamilyString,
+  getFontPair,
 } from "@excalidraw/common";
 
 import type { ValueOf } from "@excalidraw/common/utility-types";
 
 import { Fonts } from "../../fonts";
-import { t } from "../../i18n";
+import { useI18n } from "../../i18n";
 import {
   useApp,
   useAppProps,
@@ -63,10 +63,8 @@ export interface FontDescriptor {
 }
 
 interface FontPickerListProps {
-  chineseFamily: number;
-  onChineseSelect: (id: number) => void;
+  chineseFamily: number | null;
   selectedFontFamily: FontFamilyValues | null;
-  hoveredFontFamily: FontFamilyValues | null;
   onSelect: (value: number) => void;
   onHover: (value: number) => void;
   onLeave: () => void;
@@ -101,16 +99,93 @@ export const getFontFamilyLabel = (
   fontFaces: ExcalidrawFontFace[],
 ) =>
   // prefer our config as the browser resolved names may be wrapped in quotes and such
+  CHINESE_FONT_NAMES[fontFamily] ??
   Object.entries(FONT_FAMILY).find(([, id]) => id === fontFamily)?.[0] ??
   fontFaces[0]?.fontFace?.family ??
   "Unknown";
 
+const FontPickerListItem = ({
+  font,
+  order,
+  isHovered,
+  isSelected,
+  onSelect,
+  onPreview,
+}: {
+  font: FontDescriptor;
+  order: number;
+  isHovered: boolean;
+  isSelected: boolean;
+  onSelect: (id: number) => void;
+  onPreview: (id: number) => void;
+}) => {
+  const ref = useRef<HTMLButtonElement>(null);
+  const dnd = useFontPickerDnD();
+  useEffect(() => {
+    if (!isHovered) {
+      return;
+    }
+    if (order === 0) {
+      // scroll into the first item differently, so it's visible what is above (i.e. group title)
+      ref.current?.scrollIntoView?.({ block: "end" });
+    } else {
+      ref.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [isHovered, order]);
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      value={font.value}
+      className={getDropdownMenuItemClassName("", isSelected, isHovered)}
+      title={font.text}
+      // allow to tab between search and selected font
+      tabIndex={isSelected ? 0 : -1}
+      aria-pressed={isSelected}
+      onFocus={() => onPreview(font.value)}
+      onClick={(e) => {
+        onSelect(Number(e.currentTarget.value));
+      }}
+      onMouseMove={() => {
+        // don't live-preview fonts the dragged one merely passes over
+        if (!dnd?.dragState && !isHovered) {
+          onPreview(font.value);
+        }
+      }}
+      onPointerDown={
+        dnd && font.value
+          ? (event) => dnd.startSourceDrag(event, font.value)
+          : undefined
+      }
+    >
+      <MenuItemContent
+        icon={font.icon}
+        badge={
+          font.badge && (
+            <DropDownMenuItemBadge type={font.badge.type}>
+              {font.badge.placeholder}
+            </DropDownMenuItemBadge>
+          )
+        }
+        textStyle={{
+          fontFamily:
+            CHINESE_FONT_NAMES[font.value] ??
+            (font.value
+              ? getFontFamilyString({ fontFamily: font.value })
+              : undefined),
+        }}
+      >
+        {font.text}
+      </MenuItemContent>
+    </button>
+  );
+};
+
 export const FontPickerList = React.memo(
   ({
     chineseFamily,
-    onChineseSelect,
     selectedFontFamily,
-    hoveredFontFamily,
     onSelect,
     onHover,
     onLeave,
@@ -118,6 +193,16 @@ export const FontPickerList = React.memo(
     onClose,
     onResetTopPicks,
   }: FontPickerListProps) => {
+    const { t, langCode } = useI18n();
+    const languageNames = useMemo(() => {
+      try {
+        return new Intl.DisplayNames(langCode, { type: "language" });
+      } catch {
+        // Development pseudo-locales do not have BCP 47 language tags.
+        return new Intl.DisplayNames("en", { type: "language" });
+      }
+    }, [langCode]);
+    const [hoveredId, setHoveredId] = useState<number | null>(null);
     const { container } = useExcalidrawContainer();
     const app = useApp();
     const { fonts } = app;
@@ -156,69 +241,74 @@ export const FontPickerList = React.memo(
           .sort((a, b) =>
             a.text.toLowerCase() > b.text.toLowerCase() ? 1 : -1,
           ),
-      [],
+      [langCode, t],
     );
 
     const sceneFamilies = useMemo(
-      () => new Set(fonts.getSceneFamilies()),
+      () =>
+        new Set(
+          fonts.getSceneFamilies().flatMap((family) => {
+            const { latin, chinese } = getFontPair(family);
+            return chinese ? [latin, chinese] : [latin];
+          }),
+        ),
       // cache per selected font family, so hover re-render won't mess it up
       // eslint-disable-next-line react-hooks/exhaustive-deps
       [selectedFontFamily],
     );
 
-    const sceneFonts = useMemo(
-      () => allFonts.filter((font) => sceneFamilies.has(font.value)), // always show all the fonts in the scene, even those that were deprecated
-      [allFonts, sceneFamilies],
+    const chineseFonts = useMemo(
+      () => [
+        { value: 0, text: t("buttons.reset"), icon: FontFamilyNormalIcon },
+        ...Object.entries(CHINESE_FONT_NAMES).map(([id, text]) => ({
+          value: Number(id),
+          text,
+          icon: getFontFamilyIcon(Number(id)),
+        })),
+      ],
+      [t, langCode],
     );
 
-    const availableFonts = useMemo(
-      () =>
-        allFonts.filter(
+    const groups = useMemo(() => {
+      const groupFonts = (language: "en" | "zh", fonts: FontDescriptor[]) => ({
+        language,
+        scene: fonts.filter((font) => sceneFamilies.has(font.value)),
+        available: fonts.filter(
           (font) =>
             !sceneFamilies.has(font.value) &&
-            (showDeprecatedFonts || !font.deprecated), // skip deprecated fonts
+            (showDeprecatedFonts || !font.deprecated),
         ),
-      [allFonts, sceneFamilies, showDeprecatedFonts],
-    );
+      });
+      return [groupFonts("en", allFonts), groupFonts("zh", chineseFonts)];
+    }, [allFonts, chineseFonts, sceneFamilies, showDeprecatedFonts]);
 
+    const visibleFonts = useMemo(
+      () => groups.flatMap((group) => [...group.scene, ...group.available]),
+      [groups],
+    );
     const filteredFonts = useMemo(
       () =>
         arrayToList(
-          [...sceneFonts, ...availableFonts].filter((font) =>
-            font.text?.toLowerCase().includes(searchTerm),
+          visibleFonts.filter((font) =>
+            font.text.toLowerCase().includes(searchTerm),
           ),
         ),
-      [sceneFonts, availableFonts, searchTerm],
+      [visibleFonts, searchTerm],
     );
 
-    const hoveredFont = useMemo(() => {
-      let font;
+    const hoveredFont =
+      filteredFonts.find((font) => font.value === hoveredId) ??
+      (searchTerm
+        ? filteredFonts[0]
+        : filteredFonts.find((font) => font.value === selectedFontFamily));
 
-      if (hoveredFontFamily) {
-        font = filteredFonts.find((font) => font.value === hoveredFontFamily);
-      } else if (selectedFontFamily) {
-        font = filteredFonts.find((font) => font.value === selectedFontFamily);
-      }
-
-      if (!font && searchTerm) {
-        if (filteredFonts[0]?.value) {
-          // hover first element on search
-          onHover(filteredFonts[0].value);
-        } else {
-          // re-render cache on no results
-          onLeave();
-        }
-      }
-
-      return font;
-    }, [
-      hoveredFontFamily,
-      selectedFontFamily,
-      searchTerm,
-      filteredFonts,
-      onHover,
-      onLeave,
-    ]);
+    const previewFont = useCallback(
+      (id: number) => {
+        setHoveredId(id);
+        onHover(id);
+      },
+      [onHover],
+    );
 
     // Create a wrapped onSelect function that preserves caret position
     const wrappedOnSelect = useCallback(
@@ -226,7 +316,7 @@ export const FontPickerList = React.memo(
         // Save caret position before font selection if editing text
         let savedSelection: { start: number; end: number } | null = null;
         if (app.state.editingTextElement) {
-          const textEditor = document.querySelector(
+          const textEditor = app.ownerDocument.querySelector(
             ".excalidraw-wysiwyg",
           ) as HTMLTextAreaElement;
           if (textEditor) {
@@ -242,7 +332,7 @@ export const FontPickerList = React.memo(
         // Restore caret position after font selection if editing text
         if (app.state.editingTextElement && savedSelection) {
           setTimeout(() => {
-            const textEditor = document.querySelector(
+            const textEditor = app.ownerDocument.querySelector(
               ".excalidraw-wysiwyg",
             ) as HTMLTextAreaElement;
             if (textEditor && savedSelection) {
@@ -264,7 +354,7 @@ export const FontPickerList = React.memo(
           hoveredFont,
           filteredFonts,
           onSelect: wrappedOnSelect,
-          onHover,
+          onHover: previewFont,
           onClose,
         });
 
@@ -273,7 +363,7 @@ export const FontPickerList = React.memo(
           event.stopPropagation();
         }
       },
-      [hoveredFont, filteredFonts, wrappedOnSelect, onHover, onClose],
+      [hoveredFont, filteredFonts, wrappedOnSelect, previewFont, onClose],
     );
 
     useEffect(() => {
@@ -285,105 +375,29 @@ export const FontPickerList = React.memo(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const sceneFilteredFonts = useMemo(
-      () => filteredFonts.filter((font) => sceneFamilies.has(font.value)),
-      [filteredFonts, sceneFamilies],
-    );
-
-    const availableFilteredFonts = useMemo(
-      () => filteredFonts.filter((font) => !sceneFamilies.has(font.value)),
-      [filteredFonts, sceneFamilies],
-    );
-
-    const FontPickerListItem = ({
-      font,
-      order,
-    }: {
-      font: FontDescriptor;
-      order: number;
-    }) => {
-      const ref = useRef<HTMLButtonElement>(null);
-      const isHovered = font.value === hoveredFont?.value;
-      const isSelected = font.value === selectedFontFamily;
-
-      useEffect(() => {
-        if (!isHovered) {
-          return;
-        }
-        if (order === 0) {
-          // scroll into the first item differently, so it's visible what is above (i.e. group title)
-          ref.current?.scrollIntoView?.({ block: "end" });
-        } else {
-          ref.current?.scrollIntoView?.({ block: "nearest" });
-        }
-      }, [isHovered, order]);
-
-      return (
-        <button
-          ref={ref}
-          type="button"
-          value={font.value}
-          className={getDropdownMenuItemClassName("", isSelected, isHovered)}
-          title={font.text}
-          // allow to tab between search and selected font
-          tabIndex={isSelected ? 0 : -1}
-          onClick={(e) => {
-            wrappedOnSelect(Number(e.currentTarget.value));
-          }}
-          onMouseMove={() => {
-            // don't live-preview fonts the dragged one merely passes over
-            if (!dnd?.dragState && hoveredFont?.value !== font.value) {
-              onHover(font.value);
-            }
-          }}
-          onPointerDown={
-            dnd ? (event) => dnd.startSourceDrag(event, font.value) : undefined
-          }
-        >
-          <MenuItemContent
-            icon={font.icon}
-            badge={
-              font.badge && (
-                <DropDownMenuItemBadge type={font.badge.type}>
-                  {font.badge.placeholder}
-                </DropDownMenuItemBadge>
-              )
-            }
-            textStyle={{
-              fontFamily: getFontFamilyString({ fontFamily: font.value }),
-            }}
-          >
-            {font.text}
-          </MenuItemContent>
-        </button>
+    const renderSection = (title: string, fonts: FontDescriptor[]) => {
+      const rows = fonts.filter((font) =>
+        font.text.toLowerCase().includes(searchTerm),
       );
-    };
-
-    const groups = [];
-
-    if (sceneFilteredFonts.length) {
-      groups.push(
-        <DropdownMenuGroup title={t("fontList.sceneFonts")} key="group_1">
-          {sceneFilteredFonts.map((font, index) => (
-            <FontPickerListItem key={font.value} font={font} order={index} />
-          ))}
-        </DropdownMenuGroup>,
-      );
-    }
-
-    if (availableFilteredFonts.length) {
-      groups.push(
-        <DropdownMenuGroup title={t("fontList.availableFonts")} key="group_2">
-          {availableFilteredFonts.map((font, index) => (
+      return rows.length ? (
+        <DropdownMenuGroup title={title}>
+          {rows.map((font) => (
             <FontPickerListItem
               key={font.value}
               font={font}
-              order={index + sceneFilteredFonts.length}
+              order={filteredFonts.findIndex((row) => row.value === font.value)}
+              isSelected={
+                font.value === selectedFontFamily ||
+                font.value === chineseFamily
+              }
+              isHovered={font.value === hoveredFont?.value}
+              onSelect={wrappedOnSelect}
+              onPreview={previewFont}
             />
           ))}
-        </DropdownMenuGroup>,
-      );
-    }
+        </DropdownMenuGroup>
+      ) : null;
+    };
 
     return (
       <PropertiesPopover
@@ -396,7 +410,7 @@ export const FontPickerList = React.memo(
           // Refocus text editor when font picker closes if we were editing text
           if (app.state.editingTextElement) {
             setTimeout(() => {
-              const textEditor = document.querySelector(
+              const textEditor = app.ownerDocument.querySelector(
                 ".excalidraw-wysiwyg",
               ) as HTMLTextAreaElement;
               if (textEditor) {
@@ -405,7 +419,10 @@ export const FontPickerList = React.memo(
             }, 0);
           }
         }}
-        onPointerLeave={onLeave}
+        onPointerLeave={() => {
+          setHoveredId(null);
+          onLeave();
+        }}
         onKeyDown={onKeyDown}
         preventAutoFocusOnTouch={!!app.state.editingTextElement}
       >
@@ -413,30 +430,45 @@ export const FontPickerList = React.memo(
           <QuickSearch
             ref={inputRef}
             placeholder={t("quickSearch.placeholder")}
-            onChange={debounce(setSearchTerm, 20)}
+            onChange={(term) => {
+              setSearchTerm(term);
+              const first =
+                term &&
+                visibleFonts.find((font) =>
+                  font.text.toLowerCase().includes(term),
+                );
+              if (first) {
+                previewFont(first.value);
+              } else {
+                setHoveredId(null);
+                onLeave();
+              }
+            }}
           />
         )}
-        <label className="FontPicker__language">
-          {t("fontList.chineseFont")}
-          <select
-            value={chineseFamily}
-            onKeyDown={(event) => event.stopPropagation()}
-            onChange={(event) => onChineseSelect(Number(event.target.value))}
-          >
-            <option value={0}>{t("fontList.automatic")}</option>
-            {Object.entries(CHINESE_FONT_NAMES).map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <strong>{t("fontList.latinFont")}</strong>
         <ScrollableList
           className="dropdown-menu fonts manual-hover"
           placeholder={t("fontList.empty")}
         >
-          {groups.length ? groups : null}
+          {filteredFonts.length
+            ? groups.map(({ language, scene, available }) => {
+                const sceneSection = renderSection(
+                  t("fontList.sceneFonts"),
+                  scene,
+                );
+                const availableSection = renderSection(
+                  t("fontList.availableFonts"),
+                  available,
+                );
+                return sceneSection || availableSection ? (
+                  <div key={language}>
+                    <strong>{languageNames.of(language)}</strong>
+                    {sceneSection}
+                    {availableSection}
+                  </div>
+                ) : null;
+              })
+            : null}
         </ScrollableList>
         {dnd && (
           <TopPicksTip
@@ -452,6 +484,5 @@ export const FontPickerList = React.memo(
   (prev, next) =>
     prev.chineseFamily === next.chineseFamily &&
     prev.selectedFontFamily === next.selectedFontFamily &&
-    prev.hoveredFontFamily === next.hoveredFontFamily &&
     !!prev.onResetTopPicks === !!next.onResetTopPicks,
 );
