@@ -43,7 +43,7 @@ describe("FontPicker", () => {
     );
     Keyboard.keyPress(KEYS.T);
     fireEvent.click(getByTestId("font-family-show-fonts"));
-    fireEvent.change(getByRole("combobox"), { target: { value: "206" } });
+    fireEvent.click(getByRole("button", { name: "马善政毛笔楷书" }));
     await waitFor(() =>
       expect(getFontPair(h.state.currentItemFontFamily).chinese).toBe(206),
     );
@@ -52,6 +52,29 @@ describe("FontPicker", () => {
       expect(
         getFontFamilyString({ fontFamily: h.state.currentItemFontFamily }),
       ).toContain('"马善政毛笔楷书", Nunito'),
+    );
+  });
+
+  it("localizes the groups and selects a Chinese search result with Enter", async () => {
+    const { getByTestId, findByText, getByRole, queryByRole } = await render(
+      <Excalidraw langCode="zh-CN" handleKeyboardGlobally={true} />,
+    );
+    Keyboard.keyPress(KEYS.T);
+    fireEvent.click(getByTestId("font-family-show-fonts"));
+    await findByText("中文");
+    await findByText("英语");
+    const search = getByRole("textbox");
+    fireEvent.change(search, { target: { value: "山海" } });
+    await waitFor(() =>
+      expect(queryByRole("button", { name: "Excalifont" })).toBeNull(),
+    );
+    expect(getByRole("button", { name: "她屿山海" })).toBeTruthy();
+    fireEvent.keyDown(search, { key: "Enter" });
+    await waitFor(() =>
+      expect(getFontPair(h.state.currentItemFontFamily)).toEqual({
+        chinese: 202,
+        latin: FONT_FAMILY.Excalifont,
+      }),
     );
   });
 
@@ -148,6 +171,25 @@ describe("FontPicker", () => {
       ]);
       // pinning doesn't pick the font
       expect(h.state.currentItemFontFamily).not.toBe(FONT_FAMILY["Lilita One"]);
+    });
+
+    it("pins a Chinese font and selects it independently of the English font", async () => {
+      const { getByRole, getByTestId } = await openFontPicker();
+      await drag(
+        getByRole("button", { name: "她屿山海" }),
+        { clientX: 16, clientY: 316 },
+        slotCenter(1),
+      );
+      const pick = getByTestId("font-family-202");
+      expect(pick.title).toBe("她屿山海");
+      fireEvent.click(pick);
+      await waitFor(() =>
+        expect(getFontPair(h.state.currentItemFontFamily)).toEqual({
+          chinese: 202,
+          latin: FONT_FAMILY.Excalifont,
+        }),
+      );
+      expect(pick.classList.contains("active")).toBe(true);
     });
 
     it("refuses pinning an already pinned font", async () => {

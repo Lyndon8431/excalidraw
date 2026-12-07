@@ -15,6 +15,7 @@ import {
   DEFAULT_TEXT_ALIGN,
   DEFAULT_VERTICAL_ALIGN,
   FONT_FAMILY,
+  CHINESE_FONT_NAMES,
   FONT_METADATA,
   FONT_TOP_PICKS_SLOTS,
   ROUNDNESS,
@@ -1251,10 +1252,15 @@ const restoreFontTopPicks = (
   }
   const fontFamilies = new Set<FontFamilyValues>();
   for (const fontFamily of value) {
-    const metadata =
-      typeof fontFamily === "number" ? FONT_METADATA[fontFamily] : undefined;
+    if (typeof fontFamily !== "number") {
+      continue;
+    }
+    const metadata = FONT_METADATA[fontFamily];
     // only families the font picker lists (no internal or fallback fonts)
-    if (!metadata || metadata.private || metadata.fallback) {
+    if (
+      !CHINESE_FONT_NAMES[fontFamily] &&
+      (!metadata || metadata.private || metadata.fallback)
+    ) {
       continue;
     }
     fontFamilies.add(fontFamily as FontFamilyValues);

@@ -3,6 +3,7 @@ import clsx from "clsx";
 import React, { useCallback } from "react";
 
 import {
+  CHINESE_FONT_NAMES,
   FONT_FAMILY,
   getFontPair,
   pairFontFamilies,
@@ -115,12 +116,14 @@ const needsGlyphSample = (
 
 const FontTopPicks = ({
   picks,
+  chineseFamily,
   selectedFontFamily,
   onSelect,
   onReset,
   isCustomized,
 }: {
   picks: readonly FontFamilyValues[];
+  chineseFamily: number | null;
   selectedFontFamily: FontFamilyValues | null;
   onSelect: (
     fontFamily: FontFamilyValues,
@@ -159,7 +162,9 @@ const FontTopPicks = ({
                 title={font.text}
                 data-testid={font.testId}
                 className={clsx("top-picks-dnd__pick", {
-                  active: fontFamily === selectedFontFamily,
+                  active:
+                    fontFamily === selectedFontFamily ||
+                    fontFamily === chineseFamily,
                   "is-dnd-source":
                     dragState?.origin.kind === "pick" &&
                     dragState.origin.index === index,
@@ -184,9 +189,13 @@ const FontTopPicks = ({
                 {needsGlyphSample(fontFamily, picks) ? (
                   <span
                     className="FontPicker__top-pick-sample"
-                    style={{ fontFamily: getFontFamilyString({ fontFamily }) }}
+                    style={{
+                      fontFamily:
+                        CHINESE_FONT_NAMES[fontFamily] ??
+                        getFontFamilyString({ fontFamily }),
+                    }}
                   >
-                    Aa
+                    {CHINESE_FONT_NAMES[fontFamily] ? "字" : "Aa"}
                   </span>
                 ) : (
                   font.icon
@@ -203,7 +212,6 @@ const FontTopPicks = ({
 interface FontPickerProps {
   isOpened: boolean;
   selectedFontFamily: FontFamilyValues | null;
-  hoveredFontFamily: FontFamilyValues | null;
   /** user-customized top picks (`appState.fontTopPicks`) */
   topPicks: readonly FontFamilyValues[] | null;
   onSelect: (
@@ -211,7 +219,7 @@ interface FontPickerProps {
     script?: "chinese" | "latin",
   ) => void;
   onTopPicksChange: (fontTopPicks: FontFamilyValues[] | null) => void;
-  onHover: (fontFamily: FontFamilyValues) => void;
+  onHover: (fontFamily: FontFamilyValues, script: "latin" | "chinese") => void;
   onLeave: () => void;
   onPopupChange: (open: boolean) => void;
   compactMode?: boolean;
@@ -221,7 +229,6 @@ export const FontPicker = React.memo(
   ({
     isOpened,
     selectedFontFamily,
-    hoveredFontFamily,
     topPicks,
     onSelect,
     onTopPicksChange,
@@ -233,11 +240,16 @@ export const FontPicker = React.memo(
     const pair = getFontPair(selectedFontFamily ?? FONT_FAMILY.Excalifont);
     const onSelectCallback = useCallback(
       (value: number | false) => {
-        if (value) {
+        if (value === false) {
+          return;
+        }
+        if (!value || CHINESE_FONT_NAMES[value]) {
+          onSelect(pairFontFamilies(pair.latin, value), "chinese");
+        } else {
           onSelect(pairFontFamilies(value, pair.chinese), "latin");
         }
       },
-      [onSelect, pair.chinese],
+      [onSelect, pair.chinese, pair.latin],
     );
 
     // the strip (and thus its customization) is hidden in compact mode
@@ -269,6 +281,7 @@ export const FontPicker = React.memo(
           {!compactMode && (
             <FontTopPicks
               picks={picks}
+              chineseFamily={selectedFontFamily && pair.chinese}
               selectedFontFamily={selectedFontFamily && pair.latin}
               onSelect={onSelectCallback}
               isCustomized={isCustomized}
@@ -285,15 +298,13 @@ export const FontPicker = React.memo(
             {isOpened && (
               <FontPickerList
                 selectedFontFamily={selectedFontFamily && pair.latin}
-                chineseFamily={pair.chinese}
-                onChineseSelect={(id) =>
-                  onSelect(pairFontFamilies(pair.latin, id), "chinese")
-                }
-                hoveredFontFamily={
-                  hoveredFontFamily && getFontPair(hoveredFontFamily).latin
-                }
+                chineseFamily={selectedFontFamily && pair.chinese}
                 onSelect={onSelectCallback}
-                onHover={(id) => onHover(pairFontFamilies(id, pair.chinese))}
+                onHover={(id) =>
+                  !id || CHINESE_FONT_NAMES[id]
+                    ? onHover(pairFontFamilies(pair.latin, id), "chinese")
+                    : onHover(pairFontFamilies(id, pair.chinese), "latin")
+                }
                 onLeave={onLeave}
                 onOpen={() => onPopupChange(true)}
                 onClose={() => onPopupChange(false)}
@@ -312,7 +323,6 @@ export const FontPicker = React.memo(
   (prev, next) =>
     prev.isOpened === next.isOpened &&
     prev.selectedFontFamily === next.selectedFontFamily &&
-    prev.hoveredFontFamily === next.hoveredFontFamily &&
     prev.topPicks === next.topPicks &&
     prev.compactMode === next.compactMode,
 );
