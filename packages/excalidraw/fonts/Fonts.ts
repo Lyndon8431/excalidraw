@@ -1,6 +1,8 @@
 import {
   FONT_FAMILY,
   DEFAULT_FONT_FAMILY,
+  CHINESE_FONT_NAMES,
+  getFontPair,
   FONT_FAMILY_FALLBACKS,
   CJK_HAND_DRAWN_FALLBACK_FONT,
   WINDOWS_EMOJI_FALLBACK_FONT,
@@ -28,11 +30,16 @@ import type {
   ExcalidrawTextElement,
 } from "@excalidraw/element/types";
 
-import type { ValueOf } from "@excalidraw/common/utility-types";
-
 import type { Scene } from "@excalidraw/element";
 
 import { CascadiaFontFaces } from "./Cascadia";
+import romanticUniverse from "./Chinese/romantic-universe.woff2";
+import island from "./Chinese/island.woff2";
+import zhushi from "./Chinese/zhushi.woff2";
+import qingping from "./Chinese/qingping.woff2";
+import guange from "./Chinese/guange.woff2";
+import mashanzheng from "./Chinese/mashanzheng.woff2";
+import honglei from "./Chinese/honglei.woff2";
 import { ComicShannsFontFaces } from "./ComicShanns";
 import { EmojiFontFaces } from "./Emoji";
 import { ExcalidrawFontFace } from "./ExcalidrawFontFace";
@@ -229,8 +236,20 @@ export class Fonts {
   public static async generateFontFaceDeclarations(
     elements: readonly ExcalidrawElement[],
   ) {
-    const families = Fonts.getUniqueFamilies(elements);
     const charsPerFamily = Fonts.getCharsPerFamily(elements);
+    for (const [key, chars] of Object.entries(charsPerFamily)) {
+      const { chinese, latin } = getFontPair(Number(key));
+      if (chinese) {
+        for (const family of [chinese, latin]) {
+          const target = (charsPerFamily[family] ??= new Set());
+          for (const char of chars) {
+            target.add(char);
+          }
+        }
+        delete charsPerFamily[Number(key)];
+      }
+    }
+    const families = Object.keys(charsPerFamily).map(Number);
 
     // for simplicity, assuming we have just one family with the CJK handdrawn fallback
     const familyWithCJK = families.find((x) =>
@@ -354,7 +373,10 @@ export class Fonts {
         yield promiseTry(async () => {
           try {
             const characters = Fonts.getCharacters(charsPerFamily, family);
-            const fontFaceCSS = await fontFace.toCSS(characters);
+            const fontFaceCSS = await fontFace.toCSS(
+              characters,
+              !!CHINESE_FONT_NAMES[family],
+            );
 
             if (!fontFaceCSS) {
               return;
@@ -422,7 +444,7 @@ export class Fonts {
   private static init() {
     const fonts = {
       registered: new Map<
-        ValueOf<typeof FONT_FAMILY | typeof FONT_FAMILY_FALLBACKS>,
+        number,
         { metadata: FontMetadata; fontFaces: ExcalidrawFontFace[] }
       >(),
     };
@@ -452,6 +474,27 @@ export class Fonts {
     init("Lilita One", ...LilitaFontFaces);
     init("Nunito", ...NunitoFontFaces);
     init("Virgil", ...VirgilFontFaces);
+
+    for (const [id, uri] of Object.entries({
+      201: romanticUniverse,
+      202: island,
+      203: zhushi,
+      204: qingping,
+      205: guange,
+      206: mashanzheng,
+      207: honglei,
+    })) {
+      const family = Number(id);
+      fonts.registered.set(family, {
+        metadata: { ...FONT_METADATA[DEFAULT_FONT_FAMILY], private: true },
+        fontFaces: [
+          new ExcalidrawFontFace(CHINESE_FONT_NAMES[family], uri, {
+            unicodeRange:
+              "U+2E80-2FFF,U+3000-303F,U+3100-312F,U+31A0-31BF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FE10-FE1F,U+FE30-FE4F,U+FF01-FF60,U+20000-323AF",
+          }),
+        ],
+      });
+    }
 
     // fallback font faces
     init(CJK_HAND_DRAWN_FALLBACK_FONT, ...XiaolaiFontFaces);

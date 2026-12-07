@@ -1,6 +1,11 @@
-import { FONT_FAMILY, KEYS } from "@excalidraw/common";
+import {
+  FONT_FAMILY,
+  KEYS,
+  getFontFamilyString,
+  getFontPair,
+} from "@excalidraw/common";
 
-import { Excalidraw } from "../..";
+import { Excalidraw } from "../../index";
 import { API } from "../../tests/helpers/api";
 import { Keyboard } from "../../tests/helpers/ui";
 import { act, fireEvent, render, waitFor } from "../../tests/test-utils";
@@ -30,6 +35,24 @@ describe("FontPicker", () => {
     act(() => {
       fontPickerTrigger!.click();
     });
+  });
+
+  it("keeps the selected Chinese face when switching the English font", async () => {
+    const { getByTestId, getByRole } = await render(
+      <Excalidraw handleKeyboardGlobally={true} />,
+    );
+    Keyboard.keyPress(KEYS.T);
+    fireEvent.click(getByTestId("font-family-show-fonts"));
+    fireEvent.change(getByRole("combobox"), { target: { value: "206" } });
+    await waitFor(() =>
+      expect(getFontPair(h.state.currentItemFontFamily).chinese).toBe(206),
+    );
+    fireEvent.click(getByTestId("font-family-normal"));
+    await waitFor(() =>
+      expect(
+        getFontFamilyString({ fontFamily: h.state.currentItemFontFamily }),
+      ).toContain('"马善政毛笔楷书", Nunito'),
+    );
   });
 
   describe("top picks drag & drop", () => {

@@ -13,6 +13,7 @@ import {
   arrayToList,
   debounce,
   FONT_FAMILY,
+  CHINESE_FONT_NAMES,
   getFontFamilyString,
 } from "@excalidraw/common";
 
@@ -62,6 +63,8 @@ export interface FontDescriptor {
 }
 
 interface FontPickerListProps {
+  chineseFamily: number;
+  onChineseSelect: (id: number) => void;
   selectedFontFamily: FontFamilyValues | null;
   hoveredFontFamily: FontFamilyValues | null;
   onSelect: (value: number) => void;
@@ -104,6 +107,8 @@ export const getFontFamilyLabel = (
 
 export const FontPickerList = React.memo(
   ({
+    chineseFamily,
+    onChineseSelect,
     selectedFontFamily,
     hoveredFontFamily,
     onSelect,
@@ -411,6 +416,22 @@ export const FontPickerList = React.memo(
             onChange={debounce(setSearchTerm, 20)}
           />
         )}
+        <label className="FontPicker__language">
+          {t("fontList.chineseFont")}
+          <select
+            value={chineseFamily}
+            onKeyDown={(event) => event.stopPropagation()}
+            onChange={(event) => onChineseSelect(Number(event.target.value))}
+          >
+            <option value={0}>{t("fontList.automatic")}</option>
+            {Object.entries(CHINESE_FONT_NAMES).map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <strong>{t("fontList.latinFont")}</strong>
         <ScrollableList
           className="dropdown-menu fonts manual-hover"
           placeholder={t("fontList.empty")}
@@ -429,6 +450,7 @@ export const FontPickerList = React.memo(
     );
   },
   (prev, next) =>
+    prev.chineseFamily === next.chineseFamily &&
     prev.selectedFontFamily === next.selectedFontFamily &&
     prev.hoveredFontFamily === next.hoveredFontFamily &&
     !!prev.onResetTopPicks === !!next.onResetTopPicks,

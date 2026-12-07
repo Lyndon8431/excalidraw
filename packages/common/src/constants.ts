@@ -156,6 +156,30 @@ export const FONT_FAMILY = {
   Assistant: 10,
 };
 
+// These IDs are persisted in scenes. The hundreds encode the Chinese face,
+// and the last two digits retain the existing Latin family ID.
+export const CHINESE_FONT_NAMES: Record<number, string> = {
+  201: "你和我的浪漫宇宙",
+  202: "她屿山海",
+  203: "杨任东竹石体-Semibold",
+  204: "瑞美加张清平硬笔楷书",
+  205: "館閣楷-B-Regular",
+  206: "马善政毛笔楷书",
+  207: "鸿雷行书简体",
+};
+
+export const getFontPair = (family: number) => {
+  const chinese = Math.floor(family / 100);
+  const latin = family % 100;
+  return CHINESE_FONT_NAMES[chinese] &&
+    Object.values(FONT_FAMILY).includes(latin)
+    ? { chinese, latin }
+    : { chinese: 0, latin: family };
+};
+
+export const pairFontFamilies = (latin: number, chinese: number) =>
+  chinese ? chinese * 100 + latin : latin;
+
 // Segoe UI Emoji fails to properly fallback for some glyphs: ∞, ∫, ≠
 // so we need to have generic font fallback before it
 export const SANS_SERIF_GENERIC_FONT = "sans-serif";

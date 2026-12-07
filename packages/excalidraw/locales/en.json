@@ -748,6 +748,9 @@
     "placeholder": "Quick search"
   },
   "fontList": {
+    "chineseFont": "中文字体",
+    "latinFont": "English font",
+    "automatic": "Auto",
     "badge": {
       "old": "old"
     },
